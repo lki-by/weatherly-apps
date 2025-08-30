@@ -14,6 +14,7 @@ dependencies:
   dio: ^5.7.0
   get: ^4.6.6
   intl: ^0.18.1
+  get_storage: ^2.1.1
 
   # HTTP untuk request API
   http: ^1.2.2

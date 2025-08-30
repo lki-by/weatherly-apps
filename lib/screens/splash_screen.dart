@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../core/routes.dart';
+import 'package:get_storage/get_storage.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -17,6 +18,12 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
+    GetStorage.init();
+    final box = GetStorage();
+    final isDark = box.read('isDark') ?? false;
+    if (isDark) {
+      Get.changeThemeMode(ThemeMode.dark);
+    }
     _controller = AnimationController(
       duration: const Duration(milliseconds: 1200),
       vsync: this,

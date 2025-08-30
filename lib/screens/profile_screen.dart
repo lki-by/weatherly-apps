@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'login_screen.dart';
 import 'home_screen.dart';
@@ -11,6 +12,8 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String selectedLanguage = 'English';
+    final box = GetStorage();
+    bool isDark = box.read('isDark') ?? false;
     return Scaffold(
       backgroundColor: Colors.grey[100],
       appBar: PreferredSize(
@@ -53,6 +56,25 @@ class ProfileScreen extends StatelessWidget {
                       color: Colors.white,
                       letterSpacing: 1.2,
                     ),
+                  ),
+                ),
+                // Tambahkan tombol theme switcher di kanan atas
+                Positioned(
+                  right: 60,
+                  top: 10,
+                  child: IconButton(
+                    onPressed: () {
+                      isDark = !isDark;
+                      box.write('isDark', isDark);
+                      Get.changeThemeMode(
+                          isDark ? ThemeMode.dark : ThemeMode.light);
+                    },
+                    icon: Icon(
+                      isDark ? Icons.dark_mode : Icons.light_mode,
+                      color: Colors.white,
+                    ),
+                    tooltip:
+                        isDark ? "Switch to Light Mode" : "Switch to Dark Mode",
                   ),
                 ),
                 Center(

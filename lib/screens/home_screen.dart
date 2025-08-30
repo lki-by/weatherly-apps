@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'detail_weather_screen.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:get_storage/get_storage.dart';
 
 class HomeScreen extends StatefulWidget {
   final String? username;
@@ -24,10 +25,15 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, dynamic>> nearestLocations = [];
   Map<String, dynamic>? searchResult; // <-- hasil pencarian kota
   List<Map<String, dynamic>> popularCities = [];
+  List<Map<String, dynamic>> favoriteCities = [];
   DateTime? lastUpdated;
   bool _loading = false;
 
   final String apiKey = "70e46e114eb35bfe0f585883fb90f533";
+
+  // Tambahkan untuk theme switcher
+  final box = GetStorage();
+  bool isDark = false;
 
   @override
   void initState() {
@@ -35,6 +41,14 @@ class _HomeScreenState extends State<HomeScreen> {
     _showWelcome();
     _loadWeather();
     _loadPopularCities();
+    // Cek theme dari storage
+    isDark = box.read('isDark') ?? false;
+    if (isDark) {
+      Get.changeThemeMode(ThemeMode.dark);
+    }
+    // Load favorites from storage
+    List fav = box.read('favorites') ?? [];
+    favoriteCities = fav.cast<Map<String, dynamic>>();
   }
 
   void _showWelcome() {
@@ -422,6 +436,13 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return "Good Morning";
+    if (hour < 17) return "Good Afternoon";
+    return "Good Evening";
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -442,7 +463,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Gradient Header with refresh
+              // Gradient Header with greeting
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(20, 32, 20, 28),
@@ -459,18 +480,49 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      "Explore\nWeatherly",
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: 1.1,
-                        height: 1.2,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          getGreeting(),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          "Explore\nWeatherly",
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                            letterSpacing: 1.1,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
                     ),
                     Row(
                       children: [
+                        IconButton(
+                          icon: Icon(
+                            isDark ? Icons.dark_mode : Icons.light_mode,
+                            color: Colors.white,
+                          ),
+                          tooltip: isDark
+                              ? "Switch to Light Mode"
+                              : "Switch to Dark Mode",
+                          onPressed: () {
+                            setState(() {
+                              isDark = !isDark;
+                              box.write('isDark', isDark);
+                              Get.changeThemeMode(
+                                  isDark ? ThemeMode.dark : ThemeMode.light);
+                            });
+                          },
+                        ),
                         CircleAvatar(
                           backgroundColor: Colors.white,
                           radius: 26,
@@ -507,57 +559,59 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 20),
 
-              /// Search bar
+              /// Search bar (lebih menonjol)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.deepPurple.withOpacity(0.07),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.deepPurple.withOpacity(0.10),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: TextField(
+                            controller: searchC,
+                            onSubmitted: (value) => _searchCityWeather(value),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              hintText: "Search Location...",
+                              hintStyle: TextStyle(color: Colors.black38),
+                              prefixIcon:
+                                  Icon(Icons.search, color: Colors.deepPurple),
                             ),
-                          ],
-                        ),
-                        child: TextField(
-                          controller: searchC,
-                          onSubmitted: (value) => _searchCityWeather(value),
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            hintText: "Search Location...",
-                            hintStyle: TextStyle(color: Colors.black38),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Container(
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF6A4DFF), Color(0xFF8F5CFF)],
-                        ),
-                        borderRadius: BorderRadius.circular(15),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.deepPurple.withOpacity(0.15),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                      const SizedBox(width: 12),
+                      GestureDetector(
+                        onTap: () => _searchCityWeather(searchC.text),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF6A4DFF), Color(0xFF8F5CFF)],
+                            ),
+                            borderRadius: BorderRadius.circular(15),
                           ),
-                        ],
+                          padding: const EdgeInsets.all(12),
+                          child: const Icon(Icons.arrow_forward_ios,
+                              color: Colors.white, size: 20),
+                        ),
                       ),
-                      child: IconButton(
-                        icon: const Icon(Icons.search, color: Colors.white),
-                        onPressed: () => _searchCityWeather(searchC.text),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 24),
@@ -654,11 +708,119 @@ class _HomeScreenState extends State<HomeScreen> {
                             onTap: () {
                               Get.to(() => DetailWeatherScreen(data: city));
                             },
-                            child: Container(
+                            child: Stack(
+                              children: [
+                                Container(
+                                  width: 120,
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color:
+                                            Colors.deepPurple.withOpacity(0.08),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            getFlag(city['city']),
+                                            style:
+                                                const TextStyle(fontSize: 18),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            city['city'],
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15,
+                                            ),
+                                            textAlign: TextAlign.center,
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        "${city['temp']}°C",
+                                        style: const TextStyle(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      Text(
+                                        city['condition'],
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Colors.black54,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                // Favorite icon
+                                Positioned(
+                                  top: 6,
+                                  right: 6,
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      _toggleFavorite(city);
+                                    },
+                                    child: Icon(
+                                      _isFavorite(city['city'])
+                                          ? Icons.star
+                                          : Icons.star_border,
+                                      color: Colors.amber,
+                                      size: 22,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              const SizedBox(height: 24),
+
+              /// Favorite Cities
+              if (favoriteCities.isNotEmpty) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20),
+                  child: Text(
+                    "Favorite Cities",
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 120,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    itemCount: favoriteCities.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 12),
+                    itemBuilder: (context, idx) {
+                      final city = favoriteCities[idx];
+                      return GestureDetector(
+                        onTap: () {
+                          Get.to(() => DetailWeatherScreen(data: city));
+                        },
+                        child: Stack(
+                          children: [
+                            Container(
                               width: 120,
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: Colors.yellow[50],
                                 borderRadius: BorderRadius.circular(18),
                                 boxShadow: [
                                   BoxShadow(
@@ -707,11 +869,29 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             ),
-                          );
-                        },
-                      ),
-              ),
-              const SizedBox(height: 24),
+                            // Remove favorite icon
+                            Positioned(
+                              top: 6,
+                              right: 6,
+                              child: GestureDetector(
+                                onTap: () {
+                                  _toggleFavorite(city);
+                                },
+                                child: const Icon(
+                                  Icons.star,
+                                  color: Colors.amber,
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
             ],
           ),
         ),
@@ -758,103 +938,162 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _toggleFavorite(Map<String, dynamic> city) {
+    setState(() {
+      final exists = favoriteCities.any((c) => c['city'] == city['city']);
+      if (exists) {
+        favoriteCities.removeWhere((c) => c['city'] == city['city']);
+      } else {
+        favoriteCities.add(city);
+      }
+      box.write('favorites', favoriteCities);
+    });
+  }
+
+  bool _isFavorite(String cityName) {
+    return favoriteCities.any((c) => c['city'] == cityName);
+  }
+
   Widget _weatherCard(Map<String, dynamic> data, {bool isPrimary = false}) {
-    return InkWell(
-      onTap: () {
-        if (data['details'] != null) {
-          Get.to(() => DetailWeatherScreen(
-                data: data,
-              ));
-        }
+    // Animasi fade-in
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 600),
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 30 * (1 - value)),
+            child: child,
+          ),
+        );
       },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          gradient: isPrimary
-              ? const LinearGradient(
-                  colors: [Color(0xFF6A4DFF), Color(0xFF8F5CFF)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          color: isPrimary ? null : Colors.white.withOpacity(0.7),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: isPrimary
-                  ? Colors.deepPurple.withOpacity(0.18)
-                  : Colors.deepPurple.withOpacity(0.06),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  data['city'],
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: isPrimary ? Colors.white : Colors.black87,
-                  ),
+      child: Stack(
+        children: [
+          // Glassmorphism effect
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: isPrimary
+                  ? const LinearGradient(
+                      colors: [Color(0xFF6A4DFF), Color(0xFF8F5CFF)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
+              color: isPrimary ? null : Colors.white.withOpacity(0.25),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: isPrimary
+                      ? Colors.deepPurple.withOpacity(0.18)
+                      : Colors.deepPurple.withOpacity(0.10),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 ),
-                // Tampilkan koordinat jika isPrimary (Your City)
-                if (isPrimary &&
-                    data['latitude'] != null &&
-                    data['longitude'] != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2, bottom: 2),
-                    child: Text(
-                      "Lat: ${data['latitude'].toStringAsFixed(4)}, Lon: ${data['longitude'].toStringAsFixed(4)}",
+              ],
+              // Glass effect
+              backgroundBlendMode: isPrimary ? null : BlendMode.overlay,
+              border: isPrimary
+                  ? null
+                  : Border.all(
+                      color: Colors.deepPurple.withOpacity(0.08),
+                      width: 1.2,
+                    ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      data['city'],
                       style: TextStyle(
-                        color: isPrimary ? Colors.white70 : Colors.black54,
-                        fontSize: 13,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        color: isPrimary ? Colors.white : Colors.black87,
+                        shadows: isPrimary
+                            ? [
+                                Shadow(
+                                  color: Colors.black26,
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                )
+                              ]
+                            : [],
                       ),
                     ),
-                  ),
-                const SizedBox(height: 2),
-                Text(
-                  "${data['temp']}°C",
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold,
-                    color: isPrimary ? Colors.white : Colors.black,
-                  ),
+                    // Tampilkan koordinat jika isPrimary (Your City)
+                    if (isPrimary &&
+                        data['latitude'] != null &&
+                        data['longitude'] != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 2),
+                        child: Text(
+                          "Lat: ${data['latitude'].toStringAsFixed(4)}, Lon: ${data['longitude'].toStringAsFixed(4)}",
+                          style: TextStyle(
+                            color: isPrimary ? Colors.white70 : Colors.black54,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 2),
+                    Text(
+                      "${data['temp']}°C",
+                      style: TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                        color: isPrimary ? Colors.white : Colors.black,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      data['condition'],
+                      style: TextStyle(
+                        color: isPrimary ? Colors.white70 : Colors.black54,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  data['condition'],
-                  style: TextStyle(
-                    color: isPrimary ? Colors.white70 : Colors.black54,
-                    fontSize: 15,
+                Container(
+                  decoration: BoxDecoration(
+                    color: isPrimary
+                        ? Colors.white.withOpacity(0.18)
+                        : Colors.deepPurple.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  padding: const EdgeInsets.all(10),
+                  child: Text(
+                    getWeatherIcon(data['icon'] ?? ""),
+                    style: TextStyle(
+                      fontSize: 48,
+                      color: isPrimary ? Colors.white : Colors.deepPurple,
+                    ),
                   ),
                 ),
               ],
             ),
-            Container(
-              decoration: BoxDecoration(
-                color: isPrimary
-                    ? Colors.white.withOpacity(0.18)
-                    : Colors.deepPurple.withOpacity(0.08),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              padding: const EdgeInsets.all(10),
-              child: Text(
-                getWeatherIcon(data['icon'] ?? ""),
-                style: TextStyle(
-                  fontSize: 48,
-                  color: isPrimary ? Colors.white : Colors.deepPurple,
+          ),
+          // Favorite icon (hanya untuk non-primary)
+          if (!isPrimary)
+            Positioned(
+              top: 10,
+              right: 16,
+              child: GestureDetector(
+                onTap: () {
+                  _toggleFavorite(data);
+                },
+                child: Icon(
+                  _isFavorite(data['city']) ? Icons.star : Icons.star_border,
+                  color: Colors.amber,
+                  size: 26,
                 ),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
