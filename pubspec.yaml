@@ -1,0 +1,43 @@
+name: weatherly
+description: A Flutter weather app with login, register, and OpenWeather API
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State management + routing
+  dio: ^5.7.0
+  get: ^4.6.6
+  intl: ^0.18.1
+
+  # HTTP untuk request API
+  http: ^1.2.2
+  geolocator: ^11.0.0
+  share_plus: ^10.0.2
+  image_picker: ^1.1.2
+  font_awesome_flutter: ^10.7.0
+
+  # Provider untuk Auth sederhana
+  provider: ^6.1.2
+
+  # Icon bawaan Flutter
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.2
+
+flutter:
+  uses-material-design: true
+
+  # Tambah asset gambar (kalau ada logo/icon custom)
+  assets:
+    - lib/assets/images/01d.png
+    - lib/assets/images/01n.png
+    - lib/assets/images/cloud.png
