@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'detail_weather_screen.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:get_storage/get_storage.dart';
+import '../services/weather_service.dart';
 
 class HomeScreen extends StatefulWidget {
   final String? username;
@@ -29,11 +30,11 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? lastUpdated;
   bool _loading = false;
 
-  final String apiKey = "70e46e114eb35bfe0f585883fb90f533";
-
   // Tambahkan untuk theme switcher
   final box = GetStorage();
   bool isDark = false;
+
+  final WeatherService _weatherService = WeatherService();
 
   @override
   void initState() {
@@ -105,20 +106,20 @@ class _HomeScreenState extends State<HomeScreen> {
       Position pos = await Geolocator.getCurrentPosition(
           desiredAccuracy: LocationAccuracy.high);
 
-      var userCityUrl =
-          "https://api.openweathermap.org/data/2.5/weather?lat=${pos.latitude}&lon=${pos.longitude}&appid=$apiKey&units=metric";
-      var res = await http.get(Uri.parse(userCityUrl));
-      var data = json.decode(res.body);
+      // Use WeatherService to fetch weather by city
+      final yourCityWeather =
+          await _weatherService.fetchByCity("Jakarta"); // fallback city
 
       setState(() {
         yourCity = {
-          "city": data['name'],
-          "temp": (data['main']['temp'] as num).toDouble(),
-          "condition": data['weather'][0]['main'],
-          "icon": data['weather'][0]['icon'],
-          "details": data,
-          "latitude": pos.latitude,
-          "longitude": pos.longitude,
+          "city": yourCityWeather.city,
+          "temp": yourCityWeather.temp,
+          "condition": yourCityWeather.main,
+          "icon":
+              "", // icon not provided in WeatherModel, can be added if needed
+          "details": null,
+          "latitude": yourCityWeather.lat,
+          "longitude": yourCityWeather.lon,
         };
       });
 
@@ -126,18 +127,18 @@ class _HomeScreenState extends State<HomeScreen> {
       List<Map<String, dynamic>> tempNearest = [];
 
       for (var city in cities) {
-        var url =
-            "https://api.openweathermap.org/data/2.5/weather?q=$city&appid=$apiKey&units=metric";
-        var resp = await http.get(Uri.parse(url));
-        var d = json.decode(resp.body);
-
-        tempNearest.add({
-          "city": d['name'],
-          "temp": (d['main']['temp'] as num).toDouble(),
-          "condition": d['weather'][0]['main'],
-          "icon": d['weather'][0]['icon'],
-          "details": d,
-        });
+        try {
+          final cityWeather = await _weatherService.fetchByCity(city);
+          tempNearest.add({
+            "city": cityWeather.city,
+            "temp": cityWeather.temp,
+            "condition": cityWeather.main,
+            "icon": "",
+            "details": null,
+          });
+        } catch (e) {
+          debugPrint("Error fetching weather for $city: $e");
+        }
       }
 
       setState(() {
@@ -170,16 +171,13 @@ class _HomeScreenState extends State<HomeScreen> {
     List<Map<String, dynamic>> tempPopular = [];
     for (var city in cities) {
       try {
-        var url =
-            "https://api.openweathermap.org/data/2.5/weather?q=$city&appid=$apiKey&units=metric";
-        var resp = await http.get(Uri.parse(url));
-        var d = json.decode(resp.body);
+        final cityWeather = await _weatherService.fetchByCity(city);
         tempPopular.add({
-          "city": d['name'],
-          "temp": (d['main']['temp'] as num).toDouble(),
-          "condition": d['weather'][0]['main'],
-          "icon": d['weather'][0]['icon'],
-          "details": d,
+          "city": cityWeather.city,
+          "temp": cityWeather.temp,
+          "condition": cityWeather.main,
+          "icon": "",
+          "details": null,
         });
       } catch (_) {}
     }
@@ -191,26 +189,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _searchCityWeather(String cityName) async {
     if (cityName.isEmpty) return;
     try {
-      var url =
-          "https://api.openweathermap.org/data/2.5/weather?q=$cityName&appid=$apiKey&units=metric";
-      var res = await http.get(Uri.parse(url));
-      var data = json.decode(res.body);
-
-      if (data['cod'] == 200) {
-        setState(() {
-          searchResult = {
-            "city": data['name'],
-            "temp": (data['main']['temp'] as num).toDouble(),
-            "condition": data['weather'][0]['main'],
-            "icon": data['weather'][0]['icon'],
-            "details": data,
-          };
-        });
-      } else {
-        Get.snackbar("Not Found", "Kota tidak ditemukan!");
-      }
+      final cityWeather = await _weatherService.fetchByCity(cityName);
+      setState(() {
+        searchResult = {
+          "city": cityWeather.city,
+          "temp": cityWeather.temp,
+          "condition": cityWeather.main,
+          "icon": "",
+          "details": null,
+        };
+      });
     } catch (e) {
       debugPrint("Error search: $e");
+      Get.snackbar("Not Found", "Kota tidak ditemukan!");
     }
   }
 
@@ -955,145 +946,151 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _weatherCard(Map<String, dynamic> data, {bool isPrimary = false}) {
-    // Animasi fade-in
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 600),
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, 30 * (1 - value)),
-            child: child,
-          ),
-        );
+    // Wrap with GestureDetector to enable onTap navigation
+    return GestureDetector(
+      onTap: () {
+        Get.to(() => DetailWeatherScreen(data: data));
       },
-      child: Stack(
-        children: [
-          // Glassmorphism effect
-          Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              gradient: isPrimary
-                  ? const LinearGradient(
-                      colors: [Color(0xFF6A4DFF), Color(0xFF8F5CFF)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    )
-                  : null,
-              color: isPrimary ? null : Colors.white.withOpacity(0.25),
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: isPrimary
-                      ? Colors.deepPurple.withOpacity(0.18)
-                      : Colors.deepPurple.withOpacity(0.10),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-              // Glass effect
-              backgroundBlendMode: isPrimary ? null : BlendMode.overlay,
-              border: isPrimary
-                  ? null
-                  : Border.all(
-                      color: Colors.deepPurple.withOpacity(0.08),
-                      width: 1.2,
-                    ),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 600),
+        builder: (context, value, child) {
+          return Opacity(
+            opacity: value,
+            child: Transform.translate(
+              offset: Offset(0, 30 * (1 - value)),
+              child: child,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      data['city'],
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: isPrimary ? Colors.white : Colors.black87,
-                        shadows: isPrimary
-                            ? [
-                                Shadow(
-                                  color: Colors.black26,
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
-                                )
-                              ]
-                            : [],
+          );
+        },
+        child: Stack(
+          children: [
+            // Glassmorphism effect
+            Container(
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                gradient: isPrimary
+                    ? const LinearGradient(
+                        colors: [Color(0xFF6A4DFF), Color(0xFF8F5CFF)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      )
+                    : null,
+                color: isPrimary ? null : Colors.white.withOpacity(0.25),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                    color: isPrimary
+                        ? Colors.deepPurple.withOpacity(0.18)
+                        : Colors.deepPurple.withOpacity(0.10),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+                // Glass effect
+                backgroundBlendMode: isPrimary ? null : BlendMode.overlay,
+                border: isPrimary
+                    ? null
+                    : Border.all(
+                        color: Colors.deepPurple.withOpacity(0.08),
+                        width: 1.2,
                       ),
-                    ),
-                    // Tampilkan koordinat jika isPrimary (Your City)
-                    if (isPrimary &&
-                        data['latitude'] != null &&
-                        data['longitude'] != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2, bottom: 2),
-                        child: Text(
-                          "Lat: ${data['latitude'].toStringAsFixed(4)}, Lon: ${data['longitude'].toStringAsFixed(4)}",
-                          style: TextStyle(
-                            color: isPrimary ? Colors.white70 : Colors.black54,
-                            fontSize: 13,
-                          ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        data['city'],
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: isPrimary ? Colors.white : Colors.black87,
+                          shadows: isPrimary
+                              ? [
+                                  Shadow(
+                                    color: Colors.black26,
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2),
+                                  )
+                                ]
+                              : [],
                         ),
                       ),
-                    const SizedBox(height: 2),
-                    Text(
-                      "${data['temp']}°C",
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: isPrimary ? Colors.white : Colors.black,
+                      // Tampilkan koordinat jika isPrimary (Your City)
+                      if (isPrimary &&
+                          data['latitude'] != null &&
+                          data['longitude'] != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2, bottom: 2),
+                          child: Text(
+                            "Lat: ${data['latitude'].toStringAsFixed(4)}, Lon: ${data['longitude'].toStringAsFixed(4)}",
+                            style: TextStyle(
+                              color:
+                                  isPrimary ? Colors.white70 : Colors.black54,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 2),
+                      Text(
+                        "${data['temp']}°C",
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                          color: isPrimary ? Colors.white : Colors.black,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      data['condition'],
-                      style: TextStyle(
-                        color: isPrimary ? Colors.white70 : Colors.black54,
-                        fontSize: 15,
+                      const SizedBox(height: 2),
+                      Text(
+                        data['condition'],
+                        style: TextStyle(
+                          color: isPrimary ? Colors.white70 : Colors.black54,
+                          fontSize: 15,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                Container(
-                  decoration: BoxDecoration(
-                    color: isPrimary
-                        ? Colors.white.withOpacity(0.18)
-                        : Colors.deepPurple.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(16),
+                    ],
                   ),
-                  padding: const EdgeInsets.all(10),
-                  child: Text(
-                    getWeatherIcon(data['icon'] ?? ""),
-                    style: TextStyle(
-                      fontSize: 48,
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isPrimary
+                          ? Colors.white.withOpacity(0.18)
+                          : Colors.deepPurple.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    padding: const EdgeInsets.all(10),
+                    child: Image.asset(
+                      "lib/assets/images/cloud.png",
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.contain,
                       color: isPrimary ? Colors.white : Colors.deepPurple,
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          // Favorite icon (hanya untuk non-primary)
-          if (!isPrimary)
-            Positioned(
-              top: 10,
-              right: 16,
-              child: GestureDetector(
-                onTap: () {
-                  _toggleFavorite(data);
-                },
-                child: Icon(
-                  _isFavorite(data['city']) ? Icons.star : Icons.star_border,
-                  color: Colors.amber,
-                  size: 26,
-                ),
+                ],
               ),
             ),
-        ],
+            // Favorite icon (hanya untuk non-primary)
+            if (!isPrimary)
+              Positioned(
+                top: 10,
+                right: 16,
+                child: GestureDetector(
+                  onTap: () {
+                    _toggleFavorite(data);
+                  },
+                  child: Icon(
+                    _isFavorite(data['city']) ? Icons.star : Icons.star_border,
+                    color: Colors.amber,
+                    size: 26,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

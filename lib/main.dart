@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 import 'routes.dart';
+import 'controllers/auth_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await GetStorage.init();
+  Get.put(AuthController()); // Register AuthController here
   final box = GetStorage();
   final isDark = box.read('isDark') ?? false;
   runApp(MyApp(isDark: isDark));
