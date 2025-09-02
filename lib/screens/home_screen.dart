@@ -1021,20 +1021,20 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       // Tampilkan koordinat jika isPrimary (Your City)
-                      if (isPrimary &&
-                          data['latitude'] != null &&
-                          data['longitude'] != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2, bottom: 2),
-                          child: Text(
-                            "Lat: ${data['latitude'].toStringAsFixed(4)}, Lon: ${data['longitude'].toStringAsFixed(4)}",
-                            style: TextStyle(
-                              color:
-                                  isPrimary ? Colors.white70 : Colors.black54,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
+                      // if (isPrimary &&
+                      //     data['latitude'] != null &&
+                      //     data['longitude'] != null)
+                      //   Padding(
+                      //     padding: const EdgeInsets.only(top: 2, bottom: 2),
+                      //     child: Text(
+                      //       "Lat: ${data['latitude'].toStringAsFixed(4)}, Lon: ${data['longitude'].toStringAsFixed(4)}",
+                      //       style: TextStyle(
+                      //         color:
+                      //             isPrimary ? Colors.white70 : Colors.black54,
+                      //         fontSize: 13,
+                      //       ),
+                      //     ),
+                      //   ),
                       const SizedBox(height: 2),
                       Text(
                         "${data['temp']}°C",
